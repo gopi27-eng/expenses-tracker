@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>3-Tier Expense Tracker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 20px; }
+    .row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    input, select, button { padding: 8px; font-size: 14px; }
+    button { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    .total { font-size: 1.25rem; font-weight: bold; margin-top: 15px; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <h2>Monthly Expense Tracker</h2>
+  <div id="errorBox" class="error"></div>
+
+  <div class="row">
+    <input type="date" id="dateInput" />
+    <select id="categoryInput">
+      <option>Food</option>
+      <option>Transport</option>
+      <option>Bills</option>
+      <option>Shopping</option>
+      <option>Health</option>
+      <option>Other</option>
+    </select>
+    <input type="text" id="descInput" placeholder="Description (required)" />
+    <input type="number" id="amountInput" placeholder="Amount (> 0)" step="0.01" min="0.01" />
+    <button onclick="addExpense()">Add Expense</button>
+    <button onclick="syncCalendar()">Calendar (.ics)</button>
+  </div>
+
+  <hr />
+  <div class="row">
+    <label>View Month: <input type="month" id="monthPicker" onchange="loadMonth()" /></label>
+    <button onclick="downloadCSV()">Download CSV</button>
+    <span id="activeFile" style="color: gray; align-self: center;"></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Category</th>
+        <th>Description</th>
+        <th>Amount</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+  <div class="total" id="totalDisplay">Total Spend: ₹0.00</div>
+
+  <script>
+    const API_BASE = ["5500", "3000", ""].includes(window.location.port)
+      ? "http://127.0.0.1:8000"
+      : "";
+
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("dateInput").value = today;
+    document.getElementById("monthPicker").value = today.slice(0, 7);
+
+    function showError(msg) {
+      document.getElementById("errorBox").innerText = msg || "";
+    }
+
+    async function addExpense() {
+      showError("");
+      const payload = {
+        date: document.getElementById("dateInput").value,
+        category: document.getElementById("categoryInput").value,
+        description: document.getElementById("descInput").value.trim(),
+        amount: parseFloat(document.getElementById("amountInput").value)
+      };
+
+      if (!payload.description) return showError("Description is required.");
+      if (!payload.amount || payload.amount <= 0) return showError("Amount must be greater than 0.");
+
+      const res = await fetch(`${API_BASE}/api/expenses`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        return showError(err.detail?.[0]?.msg || err.detail || "Failed to add expense.");
+      }
+
+      document.getElementById("descInput").value = "";
+      document.getElementById("amountInput").value = "";
+      document.getElementById("monthPicker").value = payload.date.slice(0, 7);
+      loadMonth();
+    }
+
+    function syncCalendar() {
+      showError("");
+      const d = document.getElementById("dateInput").value;
+      const c = document.getElementById("categoryInput").value;
+      const desc = document.getElementById("descInput").value.trim();
+      const amt = parseFloat(document.getElementById("amountInput").value);
+
+      if (!desc) return showError("Enter a description before syncing to calendar.");
+      if (!amt || amt <= 0) return showError("Enter a valid amount (> 0) before syncing to calendar.");
+
+      window.location.href = `${API_BASE}/api/calendar_sync?expense_date=${d}&category=${encodeURIComponent(c)}&description=${encodeURIComponent(desc)}&amount=${amt}`;
+    }
+
+    function downloadCSV() {
+      const [year, month] = document.getElementById("monthPicker").value.split("-");
+      window.location.href = `${API_BASE}/api/expenses/download/${Number(year)}/${Number(month)}`;
+    }
+
+    async function loadMonth() {
+      const [year, month] = document.getElementById("monthPicker").value.split("-");
+      const res = await fetch(`${API_BASE}/api/expenses/${Number(year)}/${Number(month)}`);
+      const data = await res.json();
+
+      document.getElementById("activeFile").innerText = `CSV Sheet: ${data.filename}`;
+      document.getElementById("totalDisplay").innerText = `Total Spend: ₹${data.total_expense.toFixed(2)}`;
+      document.getElementById("tableBody").innerHTML = data.records.map(r =>
+        `<tr>
+          <td>${r.date}</td>
+          <td>${r.category}</td>
+          <td>${r.description ?? ""}</td>
+          <td>₹${Number(r.amount).toFixed(2)}</td>
+        </tr>`
+      ).join("");
+    }
+
+    loadMonth();
+  </script>
+</body>
+</html>

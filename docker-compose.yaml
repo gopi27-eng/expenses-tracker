@@ -1,0 +1,29 @@
+services:
+  backend-service:
+    build:
+      context: ./backend
+    container_name: expense-backend
+    environment:
+      - DATA_DIR=/data/monthly_expenses
+    volumes:
+      - expense_csv_data:/data/monthly_expenses
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  frontend-service:
+    build:
+      context: ./frontend
+    container_name: expense-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  expense_csv_data:

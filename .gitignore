@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+monthly_expenses/
+EOF~mkdir -p backend frontend k8s .github/workflows
+
+cat << 'EOF' > .gitignore
+venv/
+.venv/
+__pycache__/
+*.pyc
+monthly_expenses/
