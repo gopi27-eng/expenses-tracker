@@ -11,3 +11,4 @@ venv/
 __pycache__/
 *.pyc
 monthly_expenses/
+formate.ipynb
