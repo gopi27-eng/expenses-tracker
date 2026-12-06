@@ -1,10 +1,10 @@
-apiversion: v1
-kind: PersistantVlolumeClaim
+apiVersion: v1
+kind: PersistentVolumeClaim
 metadata:
   name: my-pvc
 spec:
   accessModes:
-    -ReadWriteOne
+    - ReadWriteOnce
   resources:
     requests:
       storage: 1Gi
