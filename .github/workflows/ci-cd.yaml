@@ -1,0 +1,45 @@
+name: Build, Push & Update GitOps Manifests
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'k8s/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and Push Backend & Frontend
+        run: |
+          TAG=${GITHUB_SHA::7}
+          docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/expense-backend:$TAG ./backend
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/expense-backend:$TAG
+
+          docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/expense-frontend:$TAG ./frontend
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/expense-frontend:$TAG
+
+      - name: Update Image Tags in k8s Manifests
+        run: |
+          TAG=${GITHUB_SHA::7}
+          sed -i "s|expense-backend:.*|expense-backend:$TAG|g" k8s/backend.yaml
+          sed -i "s|expense-frontend:.*|expense-frontend:$TAG|g" k8s/frontend.yaml
+
+      - name: Commit Updated Manifests
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add k8s/backend.yaml k8s/frontend.yaml
+          git commit -m "chore: update image tags to ${GITHUB_SHA::7}"
+          git push

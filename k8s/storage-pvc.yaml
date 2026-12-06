@@ -1,0 +1,10 @@
+apiversion: v1
+kind: PersistantVlolumeClaim
+metadata:
+  name: my-pvc
+spec:
+  accessModes:
+    -ReadWriteOne
+  resources:
+    requests:
+      storage: 1Gi
