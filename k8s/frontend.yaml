@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: gopiborra227/expense-frontend:latest
+          image: gopiborra227/expense-frontend:d93e107
           ports:
             - containerPort: 80
 ---
